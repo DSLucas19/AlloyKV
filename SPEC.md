@@ -1,8 +1,10 @@
 # AlloyKV — Technical Specification
 
 **Version:** 0.1 (proposal)  
-**Status:** Pre-implementation  
+**Status:** M0 CPU simulator implemented; M1–M4 proposed  
 **Primary target:** Single-user or small multi-session local LLM inference on heterogeneous memory.
+
+Implementation status: the current code provides serialized GPU/CPU byte-budget simulation, FIFO/LRU, fixed-seed trace generation, JSON/CSV metrics and invariant tests. It uses independent synthetic units identified by `(namespace, block)`; it does not yet validate actual token-prefix identity, model dependencies, tensors or engine behavior. The APIs and directory layout below remain a target design. See [docs/M0.md](docs/M0.md) for the exact implemented subset.
 
 ## 1. Problem and non-goals
 
