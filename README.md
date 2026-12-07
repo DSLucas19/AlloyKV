@@ -2,7 +2,7 @@
 
 **Hardware-aware KV cache allocation for local LLM inference.**
 
-> Research prototype — design stage. No performance results or implemented runtime are claimed yet.
+> Research prototype — CPU-only M0 simulator implemented. Hardware-aware policy and real inference integration remain planned. No measured GPU performance results are claimed.
 
 ## Motivation
 
@@ -37,7 +37,7 @@ AlloyKV separates logical KV ownership, physical storage, placement policy and t
 
 | Milestone | Deliverable | Hardware |
 | --- | --- | --- |
-| M0 | Deterministic CPU-only trace simulator; FIFO, LRU and cost-aware baselines | Laptop |
+| M0 | Deterministic CPU-only trace simulator; FIFO and LRU baselines (implemented) | Laptop |
 | M1 | Capacity, latency and burst-reuse sweeps; ablation and correctness tests | Laptop |
 | M2 | Real GPU/CPU transfer calibration and exact KV reuse microbenchmark | Single CUDA GPU |
 | M3 | Integrate with a minimal inference engine or a serving-engine adapter; measure end-to-end latency | Single CUDA GPU |
@@ -54,7 +54,28 @@ A fair evaluation holds memory budgets, traces, model, batch settings, and trans
 
 ## Getting started
 
-Implementation has not started. Read [SPEC.md](SPEC.md) for the interfaces, objective, invariants, experiment protocol and first implementation tasks. The initial simulator is intended to be runnable on a CPU-only machine; CUDA is not required for M0/M1.
+Python 3.11+; no third-party runtime or test dependencies. From the repository root:
+
+```bash
+python -m unittest discover -s tests -v
+python -m alloykv generate --seed 19 --blocks 32 --requests 200 --output results/trace.jsonl
+python -m alloykv run results/trace.jsonl --policy all --gpu-bytes 2097152 --cpu-bytes 4194304 --output results/demo
+```
+
+This writes per-policy JSON metrics and JSONL event/action logs plus `summary.csv`.
+Every result includes the input trace SHA-256 and synthetic directional cost parameters.
+`--policy all` currently runs FIFO and LRU. Hardware-aware and reuse-only policies are M1 work.
+The `gpu` and `cpu` tiers are byte budgets in a simulation; no device memory or tensors are allocated.
+
+For a nine-event trace with hand-calculated costs:
+
+```bash
+python -m alloykv run benchmarks/traces/tiny.jsonl --gpu-bytes 8 --cpu-bytes 4 --gpu-to-cpu-startup-ms 0.1 --gpu-to-cpu-bandwidth 4 --cpu-to-gpu-startup-ms 0.2 --cpu-to-gpu-bandwidth 2 --output results/tiny
+```
+
+Expected **modeled** total blocking: FIFO `8.4 ms`, LRU `3.3 ms`. This checks accounting on a toy trace; it is not performance evidence.
+See [M0 behavior and limitations](docs/M0.md) for event semantics, failure handling, and assumptions.
+Read [SPEC.md](SPEC.md) for the research objective, planned policy and experiment protocol.
 
 ## Related work
 

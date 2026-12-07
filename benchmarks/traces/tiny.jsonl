@@ -1,0 +1,9 @@
+{"t_ms":0,"op":"insert","session":"producer","block":"a","bytes":4,"recompute_ms":3}
+{"t_ms":1,"op":"insert","session":"producer","block":"b","bytes":4,"recompute_ms":4}
+{"t_ms":2,"op":"acquire","session":"s1","block":"a"}
+{"t_ms":3,"op":"release","session":"s1","block":"a"}
+{"t_ms":4,"op":"insert","session":"producer","block":"c","bytes":4,"recompute_ms":5}
+{"t_ms":5,"op":"acquire","session":"s2","block":"a"}
+{"t_ms":6,"op":"release","session":"s2","block":"a"}
+{"t_ms":7,"op":"acquire","session":"s1","block":"b"}
+{"t_ms":8,"op":"release","session":"s1","block":"b"}
