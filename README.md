@@ -2,7 +2,7 @@
 
 **Hardware-aware KV cache allocation for local LLM inference.**
 
-> Research prototype — M0/M1 CPU-only simulation implemented: FIFO/LRU, reuse-only, cost-only and a reuse/cost heuristic with reproducible sweeps. Real GPU calibration and inference integration remain planned. No measured GPU performance or novelty is claimed.
+> Research prototype — M0/M1 simulation plus M2 calibration/profile and exact-prefix tools implemented. A pinned pretrained model passes CPU roundtrip checks; **CUDA hardware validation remains blocked on the development host**. No measured GPU performance or novelty is claimed.
 
 ## Motivation
 
@@ -39,7 +39,7 @@ AlloyKV separates logical KV ownership, physical storage, placement policy and t
 | --- | --- | --- |
 | M0 | Deterministic CPU-only trace simulator; FIFO and LRU baselines (implemented) | Laptop |
 | M1 | Online reuse/cost policies, capacity/transfer/recompute sweeps, ablations and paired reports (implemented) | Laptop |
-| M2 | Real GPU/CPU transfer calibration and exact KV reuse microbenchmark | Single CUDA GPU |
+| M2 | CUDA calibration/profile and exact-prefix harness implemented; pretrained CPU checks pass; CUDA hardware gate open | Single CUDA GPU to close gate |
 | M3 | Integrate with a minimal inference engine or a serving-engine adapter; measure end-to-end latency | Single CUDA GPU |
 | M4 (optional) | NVMe tier, asynchronous prefetch and more complex representation choices | As needed |
 
@@ -89,6 +89,20 @@ The development smoke check runs 10 replays. The full held-out suite runs 5,700 
 Read [M1 scoring and frozen protocol](docs/M1.md) for the heuristic assumptions, exact cost definitions, success criterion and limitations. See the [published synthetic results](benchmarks/results/m1-heldout/report.md) for the executed suite, including regressions. These results do not validate LLM correctness or GPU speedups.
 See [M0 behavior and limitations](docs/M0.md) for the original event semantics and hand-calculated check.
 Read [SPEC.md](SPEC.md) for the research objective, planned policy and experiment protocol.
+
+## M2: calibration and exact prefix roundtrip
+
+The base simulator remains standard-library-only. M2 needs optional PyTorch and Transformers (`pip install '.[m2]'`; choose the appropriate CPU/CUDA PyTorch build separately). Run `python -m alloykv calibrate --help` and `python -m alloykv.prefix --help`.
+
+```sh
+python -m alloykv calibrate --sizes 4096 65536 262144 1048576 8388608 --output results/transfer.json --profile-output results/profile.json
+python -m alloykv.prefix --device cpu --random-model --output results/prefix-smoke.json
+python -m alloykv run results/trace.jsonl --policy all --measured-profile results/profile.json --output results/measured-replay
+```
+
+No CUDA means calibration returns exit 2 with a `blocked` artifact and no samples; a CUDA prefix request returns nonzero too. Do not use a blocked profile. A replay with calibrated inputs remains modeled and is labeled `modeled_from_measured`, not measured inference latency.
+
+Read [M2 scope and protocol](docs/M2.md), [actual pretrained CPU evidence and blocked CUDA attempts](benchmarks/results/m2-cpu/README.md), the [Vietnamese visual explainer](docs/m2-visual.html) (download/open HTML), or the [Colab notebook](notebooks/M2_Colab.ipynb). No paid compute or automatic Colab launch is required.
 
 ## Related work
 

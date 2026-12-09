@@ -4,10 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "alloykv"
-version = "0.2.0"
+version = "0.3.0"
 description = "Deterministic two-tier KV-cache allocation simulator"
 requires-python = ">=3.11"
 dependencies = []
+
+[project.optional-dependencies]
+m2 = ["torch>=2.7", "transformers==4.53.3"]
 
 [project.scripts]
 alloykv = "alloykv.cli:main"

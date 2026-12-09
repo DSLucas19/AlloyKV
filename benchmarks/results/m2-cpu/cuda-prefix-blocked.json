@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "status": "blocked",
+  "device": "cuda",
+  "model_source": "random-init",
+  "error": "RuntimeError: CUDA unavailable; no GPU measurements performed",
+  "trials": []
+}
