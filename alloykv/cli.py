@@ -15,7 +15,7 @@ from .trace import PATTERNS, PROFILES, generate_trace, read_trace, write_trace
 
 
 def parser() -> argparse.ArgumentParser:
-    root = argparse.ArgumentParser(description="AlloyKV CPU-only synthetic cache simulator")
+    root = argparse.ArgumentParser(description="AlloyKV cache simulator with optional CUDA transfer calibration")
     commands = root.add_subparsers(dest="command", required=True)
     generate = commands.add_parser("generate", help="generate a fixed-seed JSONL trace")
     generate.add_argument("--output", type=Path, required=True)
@@ -34,6 +34,7 @@ def parser() -> argparse.ArgumentParser:
     for edge in ("gpu-to-cpu", "cpu-to-gpu"):
         run.add_argument(f"--{edge}-startup-ms", type=float, default=0.05)
         run.add_argument(f"--{edge}-bandwidth", type=float, default=8000000.0, help="synthetic bytes/ms")
+    run.add_argument("--measured-profile", type=Path, help="single-lane measured transfer JSON; replay remains modeled")
     run.add_argument("--output", type=Path, default=Path("results/run"))
     run.add_argument("--half-life", type=float, default=64.0, help="reuse half-life in successful demands")
     run.add_argument("--migration-penalty", type=float, default=1.0)
@@ -44,12 +45,22 @@ def parser() -> argparse.ArgumentParser:
     benchmark.add_argument("--suite", choices=("core", "ablation", "all"), default="core")
     benchmark.add_argument("--smoke", action="store_true", help="small development-only integration check")
     benchmark.add_argument("--output", type=Path, default=Path("results/m1"))
+    calibration = commands.add_parser("calibrate", help="optional real CUDA transfer measurements (requires torch)")
+    calibration.add_argument("--sizes", type=int, nargs="+", default=[4096, 65536, 262144, 1048576])
+    calibration.add_argument("--repeats", type=int, default=20)
+    calibration.add_argument("--warmup", type=int, default=5)
+    calibration.add_argument("--chunk-bytes", type=int, default=65536)
+    calibration.add_argument("--profile-output", type=Path, help="export pinned/packed host-median lookup profile")
+    calibration.add_argument("--output", type=Path, required=True)
     return root
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
+        if args.command == "calibrate":
+            from .calibration import run_calibration
+            return run_calibration(args)
         if args.command == "benchmark":
             from .benchmark import run_benchmark
             return run_benchmark(args.output, split=args.split, suite=args.suite, smoke=args.smoke)
@@ -61,10 +72,19 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Wrote {len(events)} events to {args.output} (seed={args.seed})")
             return 0
         events = read_trace(args.trace)
+        profile = None
+        if args.measured_profile:
+            from .measured import MeasuredProfile
+            profile = MeasuredProfile.from_dict(json.loads(args.measured_profile.read_text(encoding="utf-8")))
+            # Validate the complete replay's size domain, even when all blocks fit.
+            for size in {event.bytes for event in events if event.op == "insert" and event.bytes is not None}:
+                profile.gpu_to_cpu.milliseconds(size)
+                profile.cpu_to_gpu.milliseconds(size)
         config = Config(args.gpu_bytes, args.cpu_bytes,
-                        TransferCost(args.gpu_to_cpu_startup_ms, args.gpu_to_cpu_bandwidth),
-                        TransferCost(args.cpu_to_gpu_startup_ms, args.cpu_to_gpu_bandwidth),
-                        args.restore_strategy, args.demotion)
+                        profile.gpu_to_cpu if profile else TransferCost(args.gpu_to_cpu_startup_ms, args.gpu_to_cpu_bandwidth),
+                        profile.cpu_to_gpu if profile else TransferCost(args.cpu_to_gpu_startup_ms, args.cpu_to_gpu_bandwidth),
+                        args.restore_strategy, args.demotion,
+                        measured_profile=profile.metadata if profile else None)
         policies = POLICIES if args.policy == "all" else (args.policy,)
         results = []
         trace_hash = hashlib.sha256(args.trace.read_bytes()).hexdigest()

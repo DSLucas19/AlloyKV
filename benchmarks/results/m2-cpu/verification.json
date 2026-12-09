@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "scope": "Local verification, not remote CI and not CUDA hardware validation",
+  "ml_environment": {
+    "python": "3.12.3",
+    "torch": "2.15.0+cpu",
+    "transformers": "4.53.3",
+    "command": "python -m unittest discover -s tests -v",
+    "tests_run": 57,
+    "status": "ok",
+    "skipped": 2,
+    "skip_reasons": ["real CUDA transfers unavailable", "real CUDA prefix integration unavailable"]
+  },
+  "stdlib_environment": {
+    "python": "3.14.9",
+    "command": "python -m unittest discover -s tests -v",
+    "tests_run": 57,
+    "status": "ok",
+    "skipped": 8,
+    "scope": "Optional torch/transformers-dependent tests skipped"
+  },
+  "pretrained_cpu": {
+    "status": "ok",
+    "trials": 9,
+    "prefix_lengths": [8, 32, 128],
+    "repeats": 3,
+    "greedy_tokens": 4,
+    "max_abs_logit_error": 0.0,
+    "artifact": "prefix-smollm.json",
+    "sha256": "5401b7a2b02be067a94b68590c284170724c01a5eedb311c3f02b245f028895e"
+  },
+  "cuda_calibration": {"status": "blocked", "exit_code": 2, "samples": 0},
+  "cuda_prefix": {"status": "blocked", "exit_code": 1, "trials": 0},
+  "notebook": {"code_cells_parsed": 5, "cuda_executed": false},
+  "notes": [
+    "Noncontiguous KV packing allocation regression passed after replacing source reshape with shaped destination copy.",
+    "Measured-profile fixtures in tests are not real hardware measurements.",
+    "M1 full 5700-replay suite was not rerun."
+  ]
+}

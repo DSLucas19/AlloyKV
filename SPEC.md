@@ -2,10 +2,10 @@
 
 **Version:** 0.2 (research prototype)
 
-**Status:** M0/M1 CPU simulation implemented; M2–M4 proposed
+**Status:** M0/M1 CPU simulation implemented; M2 tools implemented and CPU-tested, CUDA hardware gate open; M3–M4 proposed
 **Primary target:** Single-user or small multi-session local LLM inference on heterogeneous memory.
 
-Implementation status: the current code provides serialized GPU/CPU byte-budget simulation, FIFO/LRU, reuse-only/cost-only/AlloyKV heuristics, online decayed demand counts, shared copy-versus-recompute and net-benefit CPU admission, fixed-seed trace generation, JSON/CSV metrics and a declared benchmark suite with reports/plots. It uses independent synthetic units identified by `(namespace, block)`; it does not validate actual token-prefix identity, model dependencies, tensors or engine behavior. The APIs and directory layout below remain a target design. [docs/M0.md](docs/M0.md) describes the original baseline; [docs/M1.md](docs/M1.md) specifies the actual eviction-loss score, service modes, fixed evaluation and known approximations. A heuristic implementation is not a novelty claim.
+Implementation status: the current code provides serialized GPU/CPU byte-budget simulation, FIFO/LRU, reuse-only/cost-only/AlloyKV heuristics, online decayed demand counts, shared copy-versus-recompute and net-benefit CPU admission, fixed-seed trace generation, JSON/CSV metrics and a declared benchmark suite with reports/plots. The M0/M1 simulator uses independent synthetic units identified by `(namespace, block)`; it does not validate actual token-prefix identity, model dependencies, tensors or engine behavior. The separate M2 harness now validates complete-prefix identity, KV tensors, logits and greedy continuation on a small pretrained CPU model; CUDA transfer calibration, profile ingestion and CUDA prefix paths are implemented but hardware-unverified on the development host. See [docs/M2.md](docs/M2.md). The APIs and directory layout below remain a target design. [docs/M0.md](docs/M0.md) describes the original baseline; [docs/M1.md](docs/M1.md) specifies the actual eviction-loss score, service modes, fixed evaluation and known approximations. A heuristic implementation is not a novelty claim.
 
 ## 1. Problem and non-goals
 

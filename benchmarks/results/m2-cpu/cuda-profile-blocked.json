@@ -1,0 +1,29 @@
+{
+  "cost_source": "measured",
+  "error": "CUDA unavailable; no measurements collected",
+  "parameters": {
+    "chunk_bytes": 65536,
+    "dtype": "uint8",
+    "non_blocking": true,
+    "repeats": 5,
+    "sizes": [
+      1024,
+      16384,
+      262144,
+      1048576,
+      8388608
+    ],
+    "warmup": 2
+  },
+  "provenance": {
+    "created_utc": "2026-12-09T11:00:45.485789+00:00",
+    "cuda_version": null,
+    "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3 (main, Nov 25 2026, 18:13:16) [GCC 13.3.0]",
+    "torch_version": "2.15.0+cpu"
+  },
+  "samples": [],
+  "schema_version": 1,
+  "status": "blocked",
+  "summaries": []
+}

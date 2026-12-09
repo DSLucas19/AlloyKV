@@ -1,14 +1,29 @@
 """Serialized two-tier demand replay with shared miss handling for all policies."""
 
 from collections import Counter
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, is_dataclass
 from math import ceil
+from typing import Protocol
 
 from .allocator import Allocator
 from .cost import TransferCost
 from .policies import EvictionCost, Policy
 from .trace import Event
 from .types import Block, BlockKey, CapacityError, Tier
+
+
+class CostModel(Protocol):
+    def milliseconds(self, size_bytes: int) -> float: ...
+
+
+def cost_dict(cost: CostModel) -> dict:
+    """Serialize dataclasses/hooks; plain opaque models carry their class name."""
+    serialize = getattr(cost, "as_dict", None)
+    if callable(serialize):
+        return serialize()
+    if is_dataclass(cost) and not isinstance(cost, type):
+        return asdict(cost)
+    return {"model": type(cost).__name__}
 
 
 def percentile(values: list[float], quantile: float) -> float:
@@ -20,10 +35,11 @@ def percentile(values: list[float], quantile: float) -> float:
 class Config:
     gpu_bytes: int
     cpu_bytes: int
-    gpu_to_cpu: TransferCost = field(default_factory=TransferCost)
-    cpu_to_gpu: TransferCost = field(default_factory=TransferCost)
+    gpu_to_cpu: CostModel = field(default_factory=TransferCost)
+    cpu_to_gpu: CostModel = field(default_factory=TransferCost)
     restore_strategy: str = "copy"
     demotion: str = "always"
+    measured_profile: dict | None = None
 
     def __post_init__(self) -> None:
         if self.restore_strategy not in ("copy", "cheapest"):
@@ -192,9 +208,13 @@ class Simulator:
             "schema_version": 2, "status": status, "error": error, "policy": self.policy.kind,
             "policy_config": {"half_life_demands": self.policy.half_life,
                               "migration_penalty": self.policy.migration_penalty, "prior": self.policy.prior},
-            "cost_source": "synthetic", "units": "independently restorable synthetic blocks",
+            "cost_source": "modeled_from_measured" if (self.config.measured_profile or
+                any(getattr(cost, "cost_source", None) == "measured"
+                    for cost in (self.config.gpu_to_cpu, self.config.cpu_to_gpu))) else "synthetic",
+            **({"measured_profile": self.config.measured_profile} if self.config.measured_profile else {}),
+            "units": "independently restorable synthetic blocks",
             "config": {"gpu_bytes": self.config.gpu_bytes, "cpu_bytes": self.config.cpu_bytes,
-                       "gpu_to_cpu": asdict(self.config.gpu_to_cpu), "cpu_to_gpu": asdict(self.config.cpu_to_gpu),
+                       "gpu_to_cpu": cost_dict(self.config.gpu_to_cpu), "cpu_to_gpu": cost_dict(self.config.cpu_to_gpu),
                        "restore_strategy": self.config.restore_strategy, "demotion": self.config.demotion},
             "events_processed": len(self.log), "events_total": len(events),
             "modeled_blocking_ms": self.blocking_ms,

@@ -1,0 +1,10 @@
+{
+  "python": "3.12.3",
+  "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "processor": "x86_64",
+  "logical_cpus": 4,
+  "torch": "2.15.0+cpu",
+  "transformers": "4.53.3",
+  "cuda_available": false,
+  "torch_cuda_build": null
+}
