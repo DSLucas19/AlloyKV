@@ -1,10 +1,11 @@
 # AlloyKV — Technical Specification
 
-**Version:** 0.1 (proposal)  
-**Status:** M0 CPU simulator implemented; M1–M4 proposed  
+**Version:** 0.2 (research prototype)
+
+**Status:** M0/M1 CPU simulation implemented; M2–M4 proposed
 **Primary target:** Single-user or small multi-session local LLM inference on heterogeneous memory.
 
-Implementation status: the current code provides serialized GPU/CPU byte-budget simulation, FIFO/LRU, fixed-seed trace generation, JSON/CSV metrics and invariant tests. It uses independent synthetic units identified by `(namespace, block)`; it does not yet validate actual token-prefix identity, model dependencies, tensors or engine behavior. The APIs and directory layout below remain a target design. See [docs/M0.md](docs/M0.md) for the exact implemented subset.
+Implementation status: the current code provides serialized GPU/CPU byte-budget simulation, FIFO/LRU, reuse-only/cost-only/AlloyKV heuristics, online decayed demand counts, shared copy-versus-recompute and net-benefit CPU admission, fixed-seed trace generation, JSON/CSV metrics and a declared benchmark suite with reports/plots. It uses independent synthetic units identified by `(namespace, block)`; it does not validate actual token-prefix identity, model dependencies, tensors or engine behavior. The APIs and directory layout below remain a target design. [docs/M0.md](docs/M0.md) describes the original baseline; [docs/M1.md](docs/M1.md) specifies the actual eviction-loss score, service modes, fixed evaluation and known approximations. A heuristic implementation is not a novelty claim.
 
 ## 1. Problem and non-goals
 
@@ -139,6 +140,7 @@ Values above are illustrative only. Trace events refer to logical block identiti
 | FIFO | Evict the oldest eligible inserted block |
 | LRU | Evict the least recently accessed eligible block |
 | Reuse-only | Same reuse estimator as AlloyKV; no per-block transfer-cost weighting |
+| Cost-only | Per-byte recovery/migration cost without the reuse multiplier; LRU ties |
 | AlloyKV | Reuse and hardware cost with migration penalty |
 | GPU-resident | Reference only when the working set fits; not a capacity-matched competitor otherwise |
 
@@ -161,7 +163,7 @@ Simulator: cumulative modeled blocking time, p50/p95 modeled retrieval latency, 
 
 Real runtime: TTFT, TPOT, end-to-end p50/p95, tokens/s, transfer service/stall time, peak VRAM/RAM, correctness, and workload completion rate. Fix prompts, generation settings, model revision, GPU and software versions. Warm up separately, synchronize device timings where needed, repeat runs, and retain raw data.
 
-**Proposed success criterion:** at least 10% reduction in modeled total blocking time over LRU on a predeclared held-out memory-pressure workload family, without capacity/correctness failures; report all workload regressions. This is an exploratory target, not a promise. Real-world claims require M2/M3 measurements.
+**Exploratory success criterion:** at least 10% reduction in modeled total blocking time over LRU on the fixed held-out memory-pressure family declared in `alloykv/m1_config.json` (hotcold+burst, mixed metadata, 25%+50% GPU, all declared hardware/recompute settings and five seeds). Compare ratios of summed costs, require all replays to finish without capacity/invariant failures or outstanding pins, and report every workload regression and the reuse-only/cost-only comparisons. This is a synthetic target, not a promise or real-world claim. Real-world claims require M2/M3 measurements.
 
 ## 5. Implementation milestones and exit gates
 

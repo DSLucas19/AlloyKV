@@ -9,9 +9,9 @@ from pathlib import Path
 
 from . import __version__
 from .cost import TransferCost
-from .policies import Policy
+from .policies import POLICIES, Policy
 from .simulator import Config, Simulator
-from .trace import generate_trace, read_trace, write_trace
+from .trace import PATTERNS, PROFILES, generate_trace, read_trace, write_trace
 
 
 def parser() -> argparse.ArgumentParser:
@@ -23,38 +23,54 @@ def parser() -> argparse.ArgumentParser:
     generate.add_argument("--blocks", type=int, default=32)
     generate.add_argument("--requests", type=int, default=200)
     generate.add_argument("--block-bytes", type=int, default=262144)
-    generate.add_argument("--pattern", choices=("scan", "uniform", "hotcold"), default="hotcold")
-    run = commands.add_parser("run", help="replay the same trace with FIFO, LRU, or both")
+    generate.add_argument("--pattern", choices=PATTERNS, default="hotcold")
+    generate.add_argument("--profile", choices=PROFILES, default="legacy")
+    generate.add_argument("--recompute-scale", type=float, default=1.0)
+    run = commands.add_parser("run", help="replay a trace with replacement policies")
     run.add_argument("trace", type=Path)
-    run.add_argument("--policy", choices=("fifo", "lru", "all"), default="all")
+    run.add_argument("--policy", choices=(*POLICIES, "all"), default="all")
     run.add_argument("--gpu-bytes", type=int, default=2097152)
     run.add_argument("--cpu-bytes", type=int, default=4194304)
     for edge in ("gpu-to-cpu", "cpu-to-gpu"):
         run.add_argument(f"--{edge}-startup-ms", type=float, default=0.05)
         run.add_argument(f"--{edge}-bandwidth", type=float, default=8000000.0, help="synthetic bytes/ms")
     run.add_argument("--output", type=Path, default=Path("results/run"))
+    run.add_argument("--half-life", type=float, default=64.0, help="reuse half-life in successful demands")
+    run.add_argument("--migration-penalty", type=float, default=1.0)
+    run.add_argument("--restore-strategy", choices=("copy", "cheapest"), default="copy")
+    run.add_argument("--demotion", choices=("always", "net-benefit"), default="always")
+    benchmark = commands.add_parser("benchmark", help="run a fixed M1 development or held-out suite")
+    benchmark.add_argument("--split", choices=("dev", "heldout"), default="dev")
+    benchmark.add_argument("--suite", choices=("core", "ablation", "all"), default="core")
+    benchmark.add_argument("--smoke", action="store_true", help="small development-only integration check")
+    benchmark.add_argument("--output", type=Path, default=Path("results/m1"))
     return root
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
+        if args.command == "benchmark":
+            from .benchmark import run_benchmark
+            return run_benchmark(args.output, split=args.split, suite=args.suite, smoke=args.smoke)
         if args.command == "generate":
             events = generate_trace(seed=args.seed, blocks=args.blocks, requests=args.requests,
-                                    block_bytes=args.block_bytes, pattern=args.pattern)
+                                    block_bytes=args.block_bytes, pattern=args.pattern,
+                                    profile=args.profile, recompute_scale=args.recompute_scale)
             write_trace(events, args.output)
             print(f"Wrote {len(events)} events to {args.output} (seed={args.seed})")
             return 0
         events = read_trace(args.trace)
         config = Config(args.gpu_bytes, args.cpu_bytes,
                         TransferCost(args.gpu_to_cpu_startup_ms, args.gpu_to_cpu_bandwidth),
-                        TransferCost(args.cpu_to_gpu_startup_ms, args.cpu_to_gpu_bandwidth))
-        policies = ("fifo", "lru") if args.policy == "all" else (args.policy,)
+                        TransferCost(args.cpu_to_gpu_startup_ms, args.cpu_to_gpu_bandwidth),
+                        args.restore_strategy, args.demotion)
+        policies = POLICIES if args.policy == "all" else (args.policy,)
         results = []
         trace_hash = hashlib.sha256(args.trace.read_bytes()).hexdigest()
         args.output.mkdir(parents=True, exist_ok=True)
         for policy in policies:
-            simulation = Simulator(config, Policy(policy))
+            simulation = Simulator(config, Policy(policy, args.half_life, args.migration_penalty))
             result = simulation.run(events)
             result.update(trace_sha256=trace_hash, alloykv_version=__version__)
             results.append(result)

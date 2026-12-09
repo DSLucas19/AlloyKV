@@ -1,12 +1,12 @@
 """Serialized two-tier demand replay with shared miss handling for all policies."""
 
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from math import ceil
 
 from .allocator import Allocator
 from .cost import TransferCost
-from .policies import Policy
+from .policies import EvictionCost, Policy
 from .trace import Event
 from .types import Block, BlockKey, CapacityError, Tier
 
@@ -22,12 +22,20 @@ class Config:
     cpu_bytes: int
     gpu_to_cpu: TransferCost = field(default_factory=TransferCost)
     cpu_to_gpu: TransferCost = field(default_factory=TransferCost)
+    restore_strategy: str = "copy"
+    demotion: str = "always"
+
+    def __post_init__(self) -> None:
+        if self.restore_strategy not in ("copy", "cheapest"):
+            raise ValueError("restore_strategy must be copy or cheapest")
+        if self.demotion not in ("always", "net-benefit"):
+            raise ValueError("demotion must be always or net-benefit")
 
 
 class Simulator:
     def __init__(self, config: Config, policy: Policy):
         self.config = config
-        self.policy = policy
+        self.policy = policy.fresh()
         self.allocator = Allocator(config.gpu_bytes, config.cpu_bytes)
         self.counts: Counter[str] = Counter()
         self.blocking_ms = 0.0
@@ -38,6 +46,35 @@ class Simulator:
         self.log: list[dict] = []
         self._used = False
         self._actions: list[dict] = []
+
+    def _restore_cost(self, block: Block) -> float:
+        copy_ms = self.config.cpu_to_gpu.milliseconds(block.size_bytes)
+        return min(copy_ms, block.recompute_ms) if self.config.restore_strategy == "cheapest" else copy_ms
+
+    def _should_demote(self, key: BlockKey, exclude: frozenset[BlockKey]) -> bool:
+        block = self.allocator.block(key)
+        if not self._can_fit("cpu", block.size_bytes, exclude):
+            return False
+        if self.config.demotion == "always":
+            return True
+        benefit = self.policy.reuse.estimate(key) * max(0.0, block.recompute_ms - self._restore_cost(block))
+        migration = self.policy.migration_penalty * self.config.gpu_to_cpu.milliseconds(block.size_bytes)
+        return benefit > migration
+
+    def _eviction_costs(self, tier: Tier, exclude: frozenset[BlockKey]) -> dict[BlockKey, EvictionCost]:
+        costs = {}
+        for entry in self.allocator.snapshot().entries:
+            if entry.tier != tier or entry.pins or entry.block.key in exclude:
+                continue
+            block = entry.block
+            if tier == "cpu":
+                costs[block.key] = EvictionCost(max(0.0, block.recompute_ms - self._restore_cost(block)))
+            elif self._should_demote(block.key, exclude):
+                costs[block.key] = EvictionCost(self._restore_cost(block),
+                                               self.config.gpu_to_cpu.milliseconds(block.size_bytes))
+            else:
+                costs[block.key] = EvictionCost(block.recompute_ms)
+        return costs
 
     def _move(self, key: BlockKey, tier: Tier) -> None:
         source = self.allocator.location(key)
@@ -68,9 +105,16 @@ class Simulator:
         if not self._can_fit(tier, size, exclude):
             raise CapacityError(f"{tier}: cannot fit {size} bytes with current pins and reservations")
         while self.allocator.free_bytes(tier) < size:
-            victim = self.policy.select_victim(self.allocator.snapshot(), tier, exclude)
+            view = self.allocator.snapshot()
+            costs = self._eviction_costs(tier, exclude)
+            victim = self.policy.select_victim(view, tier, exclude, costs)
+            entry = next(e for e in view.entries if e.block.key == victim)
+            self._actions.append({"op": "choose_victim", "tier": tier, "namespace": victim.namespace,
+                                  "block": victim.block_id, "score": self.policy.score(entry, costs[victim]),
+                                  "reuse_estimate": self.policy.reuse.estimate(victim),
+                                  **asdict(costs[victim])})
             victim_size = self.allocator.block(victim).size_bytes
-            if tier == "gpu" and self._can_fit("cpu", victim_size, exclude):
+            if tier == "gpu" and self._should_demote(victim, exclude):
                 self._make_room("cpu", victim_size, exclude)
                 self._move(victim, "cpu")
             else:
@@ -84,6 +128,7 @@ class Simulator:
                 raise ValueError(f"duplicate block identity: {key}")
             self._make_room("gpu", block.size_bytes)
             self.allocator.allocate(block)
+            self.policy.reuse.register(key)
             self.counts["inserts"] += 1
         elif event.op == "release":
             self.allocator.release(key, event.session)
@@ -94,9 +139,14 @@ class Simulator:
             if location != "gpu":
                 # Protect the requested CPU source while demoting another GPU block.
                 self._make_room("gpu", block.size_bytes, frozenset((key,)))
-                if location == "cpu":
+                use_copy = location == "cpu" and (self.config.restore_strategy == "copy" or
+                           self.config.cpu_to_gpu.milliseconds(block.size_bytes) <= block.recompute_ms)
+                if use_copy:
                     self._move(key, "gpu")
                 else:
+                    if location == "cpu":
+                        self._discard(key)
+                        self.counts["cpu_recomputes"] += 1
                     self.allocator.restore(key)
                     self.blocking_ms += block.recompute_ms
                     self.recompute_ms += block.recompute_ms
@@ -104,6 +154,7 @@ class Simulator:
                     self._actions.append({"op": "recompute", "namespace": key.namespace,
                                           "block": key.block_id, "modeled_ms": block.recompute_ms})
             self.allocator.acquire(key, event.session)
+            self.policy.reuse.observe(key)
             hit = location or "absent"
             self.counts[f"{hit}_hits" if location else "absent_misses"] += 1
             self.counts[f"{hit}_bytes"] += block.size_bytes
@@ -138,17 +189,20 @@ class Simulator:
         total = self.counts["acquires"]
         demand_bytes = self.counts["demand_bytes"]
         return {
-            "schema_version": 1, "status": status, "error": error, "policy": self.policy.kind,
+            "schema_version": 2, "status": status, "error": error, "policy": self.policy.kind,
+            "policy_config": {"half_life_demands": self.policy.half_life,
+                              "migration_penalty": self.policy.migration_penalty, "prior": self.policy.prior},
             "cost_source": "synthetic", "units": "independently restorable synthetic blocks",
             "config": {"gpu_bytes": self.config.gpu_bytes, "cpu_bytes": self.config.cpu_bytes,
-                       "gpu_to_cpu": vars(self.config.gpu_to_cpu), "cpu_to_gpu": vars(self.config.cpu_to_gpu)},
+                       "gpu_to_cpu": asdict(self.config.gpu_to_cpu), "cpu_to_gpu": asdict(self.config.cpu_to_gpu),
+                       "restore_strategy": self.config.restore_strategy, "demotion": self.config.demotion},
             "events_processed": len(self.log), "events_total": len(events),
             "modeled_blocking_ms": self.blocking_ms,
             "modeled_retrieval_p50_ms": percentile(self.retrieval_ms, 0.50),
             "modeled_retrieval_p95_ms": percentile(self.retrieval_ms, 0.95),
             "recompute_ms": self.recompute_ms,
             "counts": {k: self.counts[k] for k in ("inserts", "acquires", "releases", "gpu_hits", "cpu_hits",
-                        "absent_misses", "demand_bytes", "migrations", "evictions", "recomputes", "capacity_failures", "invalid_events")},
+                        "absent_misses", "demand_bytes", "migrations", "evictions", "recomputes", "cpu_recomputes", "capacity_failures", "invalid_events")},
             "block_hit_rate": {tier: self.counts[f"{tier}_hits"] / total if total else 0.0
                                for tier in ("gpu", "cpu")},
             "byte_hit_rate": {tier: self.counts[f"{tier}_bytes"] / demand_bytes if demand_bytes else 0.0
