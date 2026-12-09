@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "alloykv"
-version = "0.1.0"
+version = "0.2.0"
 description = "Deterministic two-tier KV-cache allocation simulator"
 requires-python = ">=3.11"
 dependencies = []
@@ -14,3 +14,6 @@ alloykv = "alloykv.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["alloykv*"]
+
+[tool.setuptools.package-data]
+alloykv = ["m1_config.json"]

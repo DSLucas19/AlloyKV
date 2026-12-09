@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" role="img">
+<title>Modeled blocking-time reduction versus LRU</title>
+<rect width="100%" height="100%" fill="white"/>
+<g font-family="sans-serif" fill="#18202b">
+<text x="85" y="30" font-size="20">Synthetic M1: blocking-time reduction versus LRU</text>
+<text x="85" y="53" font-size="13">Positive = less blocking; negative = regression. Memory-pressure core cases.</text>
+<line x1="85" x2="920" y1="395.00" y2="395.00" stroke="#e3e7eb"/>
+<text x="75" y="399.00" text-anchor="end" font-size="12">-18.0%</text>
+<line x1="85" x2="920" y1="333.00" y2="333.00" stroke="#e3e7eb"/>
+<text x="75" y="337.00" text-anchor="end" font-size="12">-1.5%</text>
+<line x1="85" x2="920" y1="271.00" y2="271.00" stroke="#e3e7eb"/>
+<text x="75" y="275.00" text-anchor="end" font-size="12">14.9%</text>
+<line x1="85" x2="920" y1="209.00" y2="209.00" stroke="#e3e7eb"/>
+<text x="75" y="213.00" text-anchor="end" font-size="12">31.4%</text>
+<line x1="85" x2="920" y1="147.00" y2="147.00" stroke="#e3e7eb"/>
+<text x="75" y="151.00" text-anchor="end" font-size="12">47.9%</text>
+<line x1="85" x2="920" y1="85.00" y2="85.00" stroke="#e3e7eb"/>
+<text x="75" y="89.00" text-anchor="end" font-size="12">64.3%</text>
+<line x1="85" x2="920" y1="327.32" y2="327.32" stroke="#24364b"/>
+<rect x="233.75" y="327.32" width="27.00" height="1.64" fill="#929aa5"><title>fast / fifo: -0.435%</title></rect>
+<rect x="263.75" y="179.36" width="27.00" height="147.96" fill="#4183c4"><title>fast / reuse: 39.269%</title></rect>
+<rect x="293.75" y="115.00" width="27.00" height="212.32" fill="#c38b29"><title>fast / cost: 56.350%</title></rect>
+<rect x="323.75" y="115.77" width="27.00" height="211.55" fill="#16765c"><title>fast / alloykv: 56.146%</title></rect>
+<text x="293.75" y="425" text-anchor="middle" font-size="13">fast</text>
+<rect x="651.25" y="327.32" width="27.00" height="11.45" fill="#929aa5"><title>slow / fifo: -3.038%</title></rect>
+<rect x="681.25" y="294.02" width="27.00" height="33.30" fill="#4183c4"><title>slow / reuse: 8.838%</title></rect>
+<rect x="711.25" y="264.35" width="27.00" height="62.97" fill="#c38b29"><title>slow / cost: 16.713%</title></rect>
+<rect x="741.25" y="273.83" width="27.00" height="53.50" fill="#16765c"><title>slow / alloykv: 14.198%</title></rect>
+<text x="711.25" y="425" text-anchor="middle" font-size="13">slow</text>
+<rect x="180" y="460" width="14" height="14" fill="#929aa5"/>
+<text x="201" y="472" font-size="14">fifo</text>
+<rect x="350" y="460" width="14" height="14" fill="#4183c4"/>
+<text x="371" y="472" font-size="14">reuse</text>
+<rect x="520" y="460" width="14" height="14" fill="#c38b29"/>
+<text x="541" y="472" font-size="14">cost</text>
+<rect x="690" y="460" width="14" height="14" fill="#16765c"/>
+<text x="711" y="472" font-size="14">alloykv</text>
+</g></svg>

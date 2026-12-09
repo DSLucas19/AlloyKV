@@ -7,6 +7,9 @@ from pathlib import Path
 
 from .types import Block, BlockKey, name, nonnegative
 
+PATTERNS = ("scan", "uniform", "hotcold", "burst", "phase")
+PROFILES = ("legacy", "uniform", "mixed")
+
 
 @dataclass(frozen=True)
 class Event:
@@ -59,21 +62,41 @@ def read_trace(path: str | Path) -> list[Event]:
 
 
 def generate_trace(*, seed: int = 0, blocks: int = 32, requests: int = 200,
-                   block_bytes: int = 262144, pattern: str = "hotcold") -> list[Event]:
+                   block_bytes: int = 262144, pattern: str = "hotcold",
+                   profile: str = "legacy", recompute_scale: float = 1.0) -> list[Event]:
     if type(blocks) is not int or blocks < 1 or type(requests) is not int or requests < 1:
         raise ValueError("blocks and requests must be positive integers")
-    if pattern not in ("scan", "uniform", "hotcold"):
-        raise ValueError("pattern must be scan, uniform or hotcold")
+    if pattern not in PATTERNS or profile not in PROFILES:
+        raise ValueError("unknown workload pattern or metadata profile")
+    nonnegative(recompute_scale, "recompute_scale")
     rng = random.Random(seed)
-    events = [Event(i, "insert", "producer", f"b{i}", bytes=block_bytes,
-                    recompute_ms=2.0 + i % 5) for i in range(blocks)]
+    metadata_rng = random.Random(seed + 104729)
+    events = []
+    for i in range(blocks):
+        size, cost = block_bytes, 2.0 + i % 5
+        if profile == "uniform":
+            cost = 3.0
+        elif profile == "mixed":
+            size = max(1, int(block_bytes * metadata_rng.choice((0.5, 1.0, 2.0))))
+            cost = metadata_rng.choice((0.25, 1.0, 4.0, 16.0))
+        events.append(Event(i, "insert", "producer", f"b{i}", bytes=size,
+                            recompute_ms=cost * recompute_scale))
+    burst_target = 0
     for i in range(requests):
         if pattern == "scan":
             index = i % blocks
         elif pattern == "uniform":
             index = rng.randrange(blocks)
-        else:
+        elif pattern == "hotcold":
             index = rng.randrange(max(1, blocks // 5)) if rng.random() < 0.8 else rng.randrange(blocks)
+        elif pattern == "burst":
+            if i % 8 == 0:
+                burst_target = rng.randrange(blocks)
+            index = burst_target if rng.random() < 0.8 else rng.randrange(blocks)
+        else:
+            hot_count = max(1, blocks // 5)
+            offset = 0 if i < requests // 2 else blocks - hot_count
+            index = offset + rng.randrange(hot_count) if rng.random() < 0.8 else rng.randrange(blocks)
         t = blocks + 2 * i
         session = f"s{i % 4}"
         events.extend((Event(t, "acquire", session, f"b{index}"),

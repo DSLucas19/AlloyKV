@@ -2,7 +2,7 @@
 
 **Hardware-aware KV cache allocation for local LLM inference.**
 
-> Research prototype — CPU-only M0 simulator implemented. Hardware-aware policy and real inference integration remain planned. No measured GPU performance results are claimed.
+> Research prototype — M0/M1 CPU-only simulation implemented: FIFO/LRU, reuse-only, cost-only and a reuse/cost heuristic with reproducible sweeps. Real GPU calibration and inference integration remain planned. No measured GPU performance or novelty is claimed.
 
 ## Motivation
 
@@ -21,7 +21,7 @@ How should an inference engine allocate, retain and migrate KV cache blocks acro
 ```mermaid
 flowchart TD
     E[Inference engine / trace replay] --> A[Block allocator and policy]
-    H[Measured hardware cost model] --> A
+    H[Modeled or calibrated hardware costs] --> A
     R[Online reuse statistics] --> A
     A --> G[GPU VRAM]
     A --> C[CPU RAM]
@@ -38,7 +38,7 @@ AlloyKV separates logical KV ownership, physical storage, placement policy and t
 | Milestone | Deliverable | Hardware |
 | --- | --- | --- |
 | M0 | Deterministic CPU-only trace simulator; FIFO and LRU baselines (implemented) | Laptop |
-| M1 | Capacity, latency and burst-reuse sweeps; ablation and correctness tests | Laptop |
+| M1 | Online reuse/cost policies, capacity/transfer/recompute sweeps, ablations and paired reports (implemented) | Laptop |
 | M2 | Real GPU/CPU transfer calibration and exact KV reuse microbenchmark | Single CUDA GPU |
 | M3 | Integrate with a minimal inference engine or a serving-engine adapter; measure end-to-end latency | Single CUDA GPU |
 | M4 (optional) | NVMe tier, asynchronous prefetch and more complex representation choices | As needed |
@@ -48,7 +48,7 @@ AlloyKV separates logical KV ownership, physical storage, placement policy and t
 - Simulator: modeled blocking fetch time, byte hit rate, transfers, recomputation cost and capacity utilization.
 - Runtime: time to first token (TTFT), time per output token (TPOT), p50/p95 request latency, throughput, peak memory and transfer overhead.
 - Correctness: equivalent logits within declared numerical tolerance against a no-offload reference; exact token-prefix identity and isolation between sessions.
-- Baselines: FIFO, LRU, cost-agnostic reuse, and the proposed hardware-aware policy; GPU-resident reference where feasible.
+- Simulator comparisons: FIFO, LRU, reuse-only, cost-only and the AlloyKV heuristic; full-fit negative control. These are not reproductions of state-of-the-art KV engines.
 
 A fair evaluation holds memory budgets, traces, model, batch settings, and transfer/recompute capabilities constant. Negative results and workloads where AlloyKV loses are part of the research outcome.
 
@@ -64,7 +64,7 @@ python -m alloykv run results/trace.jsonl --policy all --gpu-bytes 2097152 --cpu
 
 This writes per-policy JSON metrics and JSONL event/action logs plus `summary.csv`.
 Every result includes the input trace SHA-256 and synthetic directional cost parameters.
-`--policy all` currently runs FIFO and LRU. Hardware-aware and reuse-only policies are M1 work.
+`--policy all` runs FIFO, LRU, reuse-only, cost-only and AlloyKV. Legacy `run` defaults preserve M0's copy/always-demote service rules; M1 benchmarks explicitly use shared cheapest restoration and net-benefit CPU admission.
 The `gpu` and `cpu` tiers are byte budgets in a simulation; no device memory or tensors are allocated.
 
 For a nine-event trace with hand-calculated costs:
@@ -74,7 +74,20 @@ python -m alloykv run benchmarks/traces/tiny.jsonl --gpu-bytes 8 --cpu-bytes 4 -
 ```
 
 Expected **modeled** total blocking: FIFO `8.4 ms`, LRU `3.3 ms`. This checks accounting on a toy trace; it is not performance evidence.
-See [M0 behavior and limitations](docs/M0.md) for event semantics, failure handling, and assumptions.
+
+For the M1 policies and fixed experiment suite:
+
+```bash
+python -m alloykv generate --seed 19 --pattern phase --profile mixed --output results/phase.jsonl
+python -m alloykv run results/phase.jsonl --policy all --half-life 64 --restore-strategy cheapest --demotion net-benefit --output results/m1-run
+python -m alloykv benchmark --smoke --output results/m1-smoke
+python -m alloykv benchmark --split heldout --suite all --output results/m1-heldout
+```
+
+The development smoke check runs 10 replays. The full held-out suite runs 5,700 replays, preserving paired inputs across all five policies, five seeds, workload/capacity/hardware/recompute sweeps and ablations. It writes `runs.csv`, `aggregate.csv`, `manifest.json`, Markdown results, standalone SVG charts and raw traces. Use an empty output directory for each benchmark.
+
+Read [M1 scoring and frozen protocol](docs/M1.md) for the heuristic assumptions, exact cost definitions, success criterion and limitations. See the [published synthetic results](benchmarks/results/m1-heldout/report.md) for the executed suite, including regressions. These results do not validate LLM correctness or GPU speedups.
+See [M0 behavior and limitations](docs/M0.md) for the original event semantics and hand-calculated check.
 Read [SPEC.md](SPEC.md) for the research objective, planned policy and experiment protocol.
 
 ## Related work
@@ -83,6 +96,9 @@ Read [SPEC.md](SPEC.md) for the research objective, planned policy and experimen
 - [FlexGen](https://arxiv.org/abs/2303.06865): heterogeneous memory offloading for inference.
 - [Mooncake](https://arxiv.org/abs/2407.00079): KV-cache-centric serving architecture.
 - [SGLang](https://arxiv.org/abs/2312.07104): structured generation and prefix reuse.
+- [TinyLFU](https://arxiv.org/abs/1512.00727): recent frequency estimation and admission.
+- [GreedyDual-Size](https://www.usenix.org/conference/usits-97/cost-aware-www-proxy-caching-algorithms): classical cost/size-aware replacement.
+- [AsymCache](https://arxiv.org/abs/2606.02964): frequency and recomputation-cost-aware KV management.
 
 These are starting points for a literature review, not a claim that the proposed policy is novel. Novelty must be established against existing tiered KV systems and cost-aware cache policies.
 

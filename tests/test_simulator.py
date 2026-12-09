@@ -123,7 +123,7 @@ class SimulatorTests(unittest.TestCase):
             first = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(first.returncode, 0, first.stderr)
             original = {p.name: p.read_bytes() for p in out.iterdir()}
-            self.assertEqual(len(original), 5)
+            self.assertEqual(len(original), 11)
             self.assertEqual(subprocess.run(cmd, cwd=ROOT, capture_output=True).returncode, 0)
             self.assertEqual(original, {p.name: p.read_bytes() for p in out.iterdir()})
             r = json.loads((out / "lru.json").read_text())

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" role="img">
+<title>Modeled blocking-time reduction versus LRU</title>
+<rect width="100%" height="100%" fill="white"/>
+<g font-family="sans-serif" fill="#18202b">
+<text x="85" y="30" font-size="20">Synthetic M1: blocking-time reduction versus LRU</text>
+<text x="85" y="53" font-size="13">Positive = less blocking; negative = regression. Memory-pressure core cases.</text>
+<line x1="85" x2="920" y1="395.00" y2="395.00" stroke="#e3e7eb"/>
+<text x="75" y="399.00" text-anchor="end" font-size="12">-15.9%</text>
+<line x1="85" x2="920" y1="333.00" y2="333.00" stroke="#e3e7eb"/>
+<text x="75" y="337.00" text-anchor="end" font-size="12">-3.7%</text>
+<line x1="85" x2="920" y1="271.00" y2="271.00" stroke="#e3e7eb"/>
+<text x="75" y="275.00" text-anchor="end" font-size="12">8.5%</text>
+<line x1="85" x2="920" y1="209.00" y2="209.00" stroke="#e3e7eb"/>
+<text x="75" y="213.00" text-anchor="end" font-size="12">20.7%</text>
+<line x1="85" x2="920" y1="147.00" y2="147.00" stroke="#e3e7eb"/>
+<text x="75" y="151.00" text-anchor="end" font-size="12">32.9%</text>
+<line x1="85" x2="920" y1="85.00" y2="85.00" stroke="#e3e7eb"/>
+<text x="75" y="89.00" text-anchor="end" font-size="12">45.1%</text>
+<line x1="85" x2="920" y1="314.14" y2="314.14" stroke="#24364b"/>
+<rect x="112.83" y="314.14" width="24.83" height="0.60" fill="#929aa5"><title>scan / fifo: 0.000%</title></rect>
+<rect x="140.67" y="166.38" width="24.83" height="147.76" fill="#4183c4"><title>scan / reuse: 29.055%</title></rect>
+<rect x="168.50" y="115.00" width="24.83" height="199.14" fill="#c38b29"><title>scan / cost: 39.159%</title></rect>
+<rect x="196.33" y="121.10" width="24.83" height="193.05" fill="#16765c"><title>scan / alloykv: 37.961%</title></rect>
+<text x="168.50" y="425" text-anchor="middle" font-size="13">scan</text>
+<rect x="279.83" y="314.14" width="24.83" height="2.56" fill="#929aa5"><title>uniform / fifo: -0.504%</title></rect>
+<rect x="307.67" y="208.92" width="24.83" height="105.22" fill="#4183c4"><title>uniform / reuse: 20.691%</title></rect>
+<rect x="335.50" y="152.35" width="24.83" height="161.79" fill="#c38b29"><title>uniform / cost: 31.814%</title></rect>
+<rect x="363.33" y="152.13" width="24.83" height="162.01" fill="#16765c"><title>uniform / alloykv: 31.857%</title></rect>
+<text x="335.50" y="425" text-anchor="middle" font-size="13">uniform</text>
+<rect x="446.83" y="314.14" width="24.83" height="50.76" fill="#929aa5"><title>hotcold / fifo: -9.980%</title></rect>
+<rect x="474.67" y="208.12" width="24.83" height="106.02" fill="#4183c4"><title>hotcold / reuse: 20.848%</title></rect>
+<rect x="502.50" y="172.62" width="24.83" height="141.53" fill="#c38b29"><title>hotcold / cost: 27.830%</title></rect>
+<rect x="530.33" y="143.69" width="24.83" height="170.45" fill="#16765c"><title>hotcold / alloykv: 33.518%</title></rect>
+<text x="502.50" y="425" text-anchor="middle" font-size="13">hotcold</text>
+<rect x="613.83" y="314.14" width="24.83" height="25.37" fill="#929aa5"><title>burst / fifo: -4.989%</title></rect>
+<rect x="641.67" y="282.99" width="24.83" height="31.15" fill="#4183c4"><title>burst / reuse: 6.126%</title></rect>
+<rect x="669.50" y="156.77" width="24.83" height="157.38" fill="#c38b29"><title>burst / cost: 30.946%</title></rect>
+<rect x="697.33" y="202.99" width="24.83" height="111.15" fill="#16765c"><title>burst / alloykv: 21.857%</title></rect>
+<text x="669.50" y="425" text-anchor="middle" font-size="13">burst</text>
+<rect x="780.83" y="314.14" width="24.83" height="41.18" fill="#929aa5"><title>phase / fifo: -8.097%</title></rect>
+<rect x="808.67" y="292.09" width="24.83" height="22.06" fill="#4183c4"><title>phase / reuse: 4.337%</title></rect>
+<rect x="836.50" y="174.44" width="24.83" height="139.70" fill="#c38b29"><title>phase / cost: 27.471%</title></rect>
+<rect x="864.33" y="209.25" width="24.83" height="104.89" fill="#16765c"><title>phase / alloykv: 20.625%</title></rect>
+<text x="836.50" y="425" text-anchor="middle" font-size="13">phase</text>
+<rect x="180" y="460" width="14" height="14" fill="#929aa5"/>
+<text x="201" y="472" font-size="14">fifo</text>
+<rect x="350" y="460" width="14" height="14" fill="#4183c4"/>
+<text x="371" y="472" font-size="14">reuse</text>
+<rect x="520" y="460" width="14" height="14" fill="#c38b29"/>
+<text x="541" y="472" font-size="14">cost</text>
+<rect x="690" y="460" width="14" height="14" fill="#16765c"/>
+<text x="711" y="472" font-size="14">alloykv</text>
+</g></svg>

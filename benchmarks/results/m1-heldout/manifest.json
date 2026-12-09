@@ -1,0 +1,128 @@
+{
+  "actual_runs": 5700,
+  "alloykv_version": "0.2.0",
+  "complete": true,
+  "cost_source": "synthetic",
+  "expected_cases": 1140,
+  "expected_runs": 5700,
+  "policies": [
+    "fifo",
+    "lru",
+    "reuse",
+    "cost",
+    "alloykv"
+  ],
+  "protocol": {
+    "ablation": {
+      "demotions": [
+        "always",
+        "net-benefit"
+      ],
+      "gpu_ratio": 0.5,
+      "half_lives": [
+        16.0,
+        64.0,
+        256.0
+      ],
+      "migration_penalties": [
+        0.0,
+        1.0
+      ],
+      "patterns": [
+        "hotcold",
+        "phase"
+      ],
+      "profile": "mixed",
+      "recompute_scale": 1.0
+    },
+    "block_bytes": 262144,
+    "blocks": 16,
+    "cpu_ratio": 0.5,
+    "demotion": "net-benefit",
+    "gpu_ratios": [
+      0.25,
+      0.5,
+      1.0
+    ],
+    "half_life": 64.0,
+    "hardware": {
+      "fast": {
+        "cpu_to_gpu": [
+          0.05,
+          8000000.0
+        ],
+        "gpu_to_cpu": [
+          0.06,
+          4000000.0
+        ]
+      },
+      "slow": {
+        "cpu_to_gpu": [
+          0.2,
+          131072.0
+        ],
+        "gpu_to_cpu": [
+          0.25,
+          65536.0
+        ]
+      }
+    },
+    "migration_penalty": 1.0,
+    "patterns": [
+      "scan",
+      "uniform",
+      "hotcold",
+      "burst",
+      "phase"
+    ],
+    "primary": {
+      "aggregation": "1 - sum(alloykv modeled blocking) / sum(lru modeled blocking), core only; all hardware, recompute scales and seeds",
+      "gpu_ratios": [
+        0.25,
+        0.5
+      ],
+      "minimum_reduction": 0.1,
+      "patterns": [
+        "hotcold",
+        "burst"
+      ],
+      "profile": "mixed"
+    },
+    "profiles": [
+      "uniform",
+      "mixed"
+    ],
+    "recompute_scales": [
+      0.25,
+      1.0,
+      4.0
+    ],
+    "requests": 128,
+    "restore_strategy": "cheapest",
+    "schema_version": 1,
+    "seeds": {
+      "dev": [
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "heldout": [
+        101,
+        102,
+        103,
+        104,
+        105
+      ]
+    }
+  },
+  "protocol_sha256": "86a16c8859cef397233d296fc654bd494414d467b032998b37dd23baecb8c15e",
+  "python": "3.12.16",
+  "schema_version": 1,
+  "smoke": false,
+  "source_sha256": "93bd75c31ef36c23c062326c8207342deb38e9c45aa4bddb6032a3a8d5c14077",
+  "split": "heldout",
+  "suite": "all",
+  "traces": 150
+}
