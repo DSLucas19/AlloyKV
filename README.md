@@ -54,6 +54,8 @@ A fair evaluation holds memory budgets, traces, model, batch settings, and trans
 
 ## Getting started
 
+For M2 GPU verification, open [the automatic CUDA notebook](notebooks/M2_Colab.ipynb) and select a GPU runtime. It runs calibration, pretrained prefix checks and measured-input modeled replay, then displays a report and exports an evidence ZIP. Local verification is explicitly CUDA-blocked and does not close the hardware gate.
+
 Python 3.11+; no third-party runtime or test dependencies. From the repository root:
 
 ```bash
