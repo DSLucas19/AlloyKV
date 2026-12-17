@@ -66,12 +66,20 @@ constitute a representative or organizer-held-out test.
    `prompt_tokens`, `cached_tokens`. Define a cell by workload × cache scale ×
    policy using identical labels on both sides. Collect `sglang:cache_hit_rate`
    for monitoring, but use per-request cached-token counts for aggregate scoring.
-   The pilot's original Weka hash-only inputs lack rendered prompt fingerprints
+   Weka hashes can reconstruct synthetic prompt input, not recover original
+   assistant text. Closed-loop reference history must carry actual server
+   responses. The pilot's hash-only input lacks token-sequence fingerprints
    and cannot be sent directly to this comparator.
 3. Run `python -m alloykv.calibrate simulator.jsonl server.jsonl`. It rejects
    missing/duplicate requests, length drift and mismatched prompts before
    computing token-weighted hit fractions per cell and the mean/max absolute
-   gaps across cells. Controls include a known 1 pp/3 pp toy pair. The proposed
+   gaps across cells. Those aggregate metrics and pass rules are unchanged.
+   Diagnostics count requests with exact cached-token counts and sum the
+   absolute per-request cached-token differences divided by total prompt tokens,
+   per cell and overall (in percentage points). The latter prevents opposite
+   errors from cancelling: on two 100-token prompts, sim 80/20 versus server
+   20/80 yields 0 pp aggregate gap, 60 pp paired error, and 0/2 exact matches.
+   This diagnoses request parity; it does not replace the aggregate gate. The proposed
    task target is ≤2 pp mean and ≤5 pp worst cell on the organizer's held-out
    workload, not achieved or tested by this sample. Compute access, reference
    instrumentation and official grading need independent verification.

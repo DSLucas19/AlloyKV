@@ -31,7 +31,7 @@ def load(path):
 def compare(sim, real):
     if set(sim) != set(real):
         raise ValueError(f"unmatched requests: {len(set(sim)-set(real))} sim-only, {len(set(real)-set(sim))} real-only")
-    totals = defaultdict(lambda: [0, 0, 0, 0])
+    totals = defaultdict(lambda: [0, 0, 0, 0, 0, 0])
     for key in sorted(sim):
         n, c, fingerprint = sim[key]
         nn, cc, ff = real[key]
@@ -42,12 +42,21 @@ def compare(sim, real):
         cell[1] += c
         cell[2] += cc
         cell[3] += 1
+        cell[4] += c == cc
+        cell[5] += abs(c - cc)
     cells = {key: dict(requests=k, prompt_tokens=n, sim_rate=s/n, server_rate=r/n,
-                       absolute_gap_pp=100*abs(s-r)/n)
-             for key, (n, s, r, k) in sorted(totals.items())}
+                       absolute_gap_pp=100*abs(s-r)/n,
+                       exact_match_requests=exact,
+                       paired_absolute_error_pp=100*pair_abs/n)
+             for key, (n, s, r, k, exact, pair_abs) in sorted(totals.items())}
     values = [x["absolute_gap_pp"] for x in cells.values()]
     mean, worst = sum(values)/len(values), max(values)
+    errors = sum(v[5] for v in totals.values())
+    tokens = sum(v[0] for v in totals.values())
     return dict(mean_absolute_gap_pp=mean, max_cell_gap_pp=worst, cells=cells,
+                exact_match_requests=sum(v[4] for v in totals.values()),
+                requests=sum(v[3] for v in totals.values()),
+                paired_absolute_error_pp=100*errors/tokens,
                 passes_proposed_limits=mean <= 2.0 and worst <= 5.0, excellent_mean_le_1pp=mean <= 1.0)
 
 
