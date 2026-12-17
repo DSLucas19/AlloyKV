@@ -89,3 +89,11 @@ These are starting points for a literature review, not a claim that the proposed
 ## License
 
 Not yet selected. No open-source license is implied until the repository owner chooses one.
+
+### Recorded Weka smoke test
+
+The [CPU-only Weka prefix-accounting pilot](benchmarks/weka/README.md)
+replays small public main-agent samples and separates reusable prefixes from
+independently resident blocks. It is an ablation, not SGLang calibration or a
+performance claim. The comparison utility validates paired simulator and server
+logs when actual per-request measurements are available.
